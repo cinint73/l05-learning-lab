@@ -82,7 +82,38 @@ const grid=document.getElementById("unit-grid");
 const total=decks.reduce((n,d)=>n+d.cards.length,0);
 document.getElementById("total-cards").textContent=total;
 function showHome(){document.querySelector("main").style.display="";document.querySelector(".hero").style.display="";document.querySelector("footer").style.display="";document.getElementById("study-area")?.remove();window.scrollTo(0,0)}
-function renderHome(){grid.innerHTML=decks.map(d=>`<article class="unit-card"><div class="unit-top"><span class="unit-number">${d.unit}</span><span class="count">${d.cards.length} flashcard</span></div><h3>${d.title}</h3><p>${d.description}</p><button data-deck="${d.id}">Inizia il ripasso</button></article>`).join("");grid.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>startDeck(b.dataset.deck)))}
+function renderHome(){grid.innerHTML=decks.map(d=>`<article class="unit-card"><div class="unit-top"><span class="unit-number">${d.unit}</span><span class="count">${d.cards.length} flashcard</span></div><h3>${d.title}</h3><p>${d.description}</p><div class="unit-actions"><button data-deck="${d.id}">Ripassa le flashcard</button><button class="quiz-button" data-quiz="${d.id}">Fai il quiz</button></div></article>`).join("");grid.querySelectorAll("[data-deck]").forEach(b=>b.addEventListener("click",()=>startDeck(b.dataset.deck)));grid.querySelectorAll("[data-quiz]").forEach(b=>b.addEventListener("click",()=>startQuiz(b.dataset.quiz)))} 
+function startQuiz(id){
+ const deck=decks.find(d=>d.id===id);let questions=[],pos=0,score=0,locked=false;
+ const shuffled=a=>[...a].sort(()=>Math.random()-.5);
+ questions=shuffled(deck.cards).slice(0,10).map(([q,a],i)=>{
+   const distractors=shuffled([...new Set(deck.cards.map(c=>c[1]).filter(x=>x!==a))]).slice(0,3);
+   return {q,a,options:shuffled([a,...distractors]),id:i};
+ });
+ document.querySelector("main").style.display="none";document.querySelector(".hero").style.display="none";document.querySelector("footer").style.display="none";
+ const area=document.createElement("section");area.id="study-area";area.className="study quiz-study";document.body.appendChild(area);
+ function home(){area.remove();showHome()}
+ function draw(){
+  locked=false;const item=questions[pos];
+  area.innerHTML=`<a href="#" class="back" id="back-home">← Torna ai moduli</a><p class="eyebrow dark">${deck.unit} · QUIZ</p><h2>${deck.title}</h2><p class="study-sub">Scegli la risposta che ritieni corretta. Riceverai subito il feedback.</p><div class="progress-row"><span>Domanda ${pos+1} di ${questions.length}</span><span>${score} risposte corrette</span></div><div class="progress"><span style="width:${(pos)/questions.length*100}%"></span></div><article class="quiz-question"><span class="card-label">DOMANDA ${pos+1}</span><h3>${item.q}</h3><div class="quiz-options">${item.options.map((o,i)=>`<button class="quiz-option" data-option="${i}"><span>${String.fromCharCode(65+i)}</span>${o}</button>`).join("")}</div><div id="quiz-feedback" class="quiz-feedback" aria-live="polite"></div></article><div class="controls"><button id="quiz-next" disabled>${pos===questions.length-1?"Vedi il risultato":"Prossima domanda →"}</button></div><p class="empty">Il punteggio è calcolato in questa sessione e non viene salvato né inviato online.</p>`;
+  area.querySelector("#back-home").onclick=e=>{e.preventDefault();home()};
+  area.querySelectorAll(".quiz-option").forEach(b=>b.onclick=()=>answer(Number(b.dataset.option)));
+  area.querySelector("#quiz-next").onclick=()=>{if(!locked)return;if(pos<questions.length-1){pos++;draw()}else summary()};
+ }
+ function answer(choice){
+  if(locked)return;locked=true;const item=questions[pos],correct=item.options[choice]===item.a;if(correct)score++;
+  area.querySelectorAll(".quiz-option").forEach((b,i)=>{b.disabled=true;if(item.options[i]===item.a)b.classList.add("is-correct");if(i===choice&&!correct)b.classList.add("is-wrong")});
+  const fb=area.querySelector("#quiz-feedback");fb.className="quiz-feedback "+(correct?"feedback-good":"feedback-bad");fb.innerHTML=`<strong>${correct?"✓ Risposta corretta!":"✕ Non è corretto."}</strong><p>${item.a}</p>`;
+  area.querySelector("#quiz-next").disabled=false;
+ }
+ function summary(){
+  const pct=Math.round(score/questions.length*100);
+  const message=pct>=80?"Ottimo lavoro!":pct>=60?"Buon risultato, continua così.":"È il momento di ripassare: puoi riprovare.";
+  area.innerHTML=`<a href="#" class="back" id="back-home">← Torna ai moduli</a><div class="session-summary quiz-result"><p class="eyebrow dark">QUIZ COMPLETATO</p><h2>${deck.title}</h2><div class="score-circle"><strong>${pct}%</strong><span>${score} / ${questions.length} corrette</span></div><h3>${message}</h3><p class="muted">Hai risposto correttamente a ${score} domande su ${questions.length}. Il risultato è immediato e personale: non viene registrato online.</p><div class="unit-actions"><button class="primary" id="retry">Riprova il quiz</button><button class="quiz-button" id="review">Ripassa le flashcard</button></div></div>`;
+  area.querySelector("#back-home").onclick=e=>{e.preventDefault();home()};area.querySelector("#retry").onclick=()=>startQuiz(id);area.querySelector("#review").onclick=()=>{area.remove();startDeck(id)};
+ }
+ draw();window.scrollTo(0,0);
+}
 function startDeck(id){const deck=decks.find(d=>d.id===id);let index=0,flipped=false,known=0,again=0,answered=new Set();document.querySelector("main").style.display="none";document.querySelector(".hero").style.display="none";document.querySelector("footer").style.display="none";const area=document.createElement("section");area.id="study-area";area.className="study";document.body.appendChild(area);
 function draw(){const [q,a]=deck.cards[index];area.innerHTML=`<a href="#" class="back" id="back-home">← Torna ai moduli</a><p class="eyebrow dark">${deck.unit} · RIPASSO</p><h2>${deck.title}</h2><p class="study-sub">Leggi la domanda, prova a rispondere e poi gira la carta.</p><div class="progress-row"><span>Carta ${index+1} di ${deck.cards.length}</span><span>${known} ricordate · ${again} da ripassare</span></div><div class="progress"><span style="width:${(index+1)/deck.cards.length*100}%"></span></div><button class="flashcard" id="flip" aria-label="Gira la flashcard"><span class="card-label">${flipped?"RISPOSTA":"DOMANDA"}</span><span class="${flipped?"card-answer":"card-text"}">${flipped?a:q}</span><span class="flip-hint">${flipped?"Tocca per tornare alla domanda":"Tocca la carta per vedere la risposta"}</span></button><div class="controls"><button id="prev" ${index===0?"disabled":""}>← Precedente</button><button id="next">${index===deck.cards.length-1?"Termina":"Successiva →"}</button></div><div class="rate"><button class="known" id="known" ${!flipped||answered.has(index)?"disabled":""}>✓ La ricordavo</button><button class="again" id="again" ${!flipped||answered.has(index)?"disabled":""}>× Da ripassare</button></div><p class="empty">L'autovalutazione è personale: il risultato non viene inviato né registrato online.</p>`;
 area.querySelector("#back-home").onclick=e=>{e.preventDefault();area.remove();showHome()};area.querySelector("#flip").onclick=()=>{flipped=!flipped;draw()};area.querySelector("#prev").onclick=()=>{if(index>0){index--;flipped=false;draw()}};area.querySelector("#next").onclick=()=>{if(index<deck.cards.length-1){index++;flipped=false;draw()}else summary()};area.querySelector("#known").onclick=()=>rate(true);area.querySelector("#again").onclick=()=>rate(false)}
