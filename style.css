@@ -23,3 +23,30 @@ footer{padding:24px;color:var(--muted);font-size:.8rem;display:flex;justify-cont
 .login-panel input:focus{outline:3px solid #d8b86a55;border-color:#b18b3b}
 .login-panel .primary{margin-top:8px}
 .login-error{color:#a33e32;font-size:.9rem;min-height:1.2em;margin:4px 0}
+
+/* area docente */
+.teacher-main{max-width:1080px;padding-top:34px;padding-bottom:60px}
+.teacher-panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px;margin:0 0 20px;box-shadow:0 5px 18px #172b4408}
+.teacher-panel h2,.teacher-panel h3{margin-top:0;color:var(--navy)}
+.teacher-panel textarea{width:100%;border:1px solid #cfd7df;border-radius:8px;padding:12px;font:inherit;resize:vertical;margin:8px 0 12px}
+.teacher-panel form label{display:block;font-weight:750;color:var(--navy);margin-top:10px}
+.teacher-panel form .primary{display:block;margin-top:8px}
+.teacher-toolbar,.panel-heading{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:20px}
+.teacher-toolbar h2{margin:0 0 5px}
+.secondary-button{border:1px solid var(--line);background:#fff;color:var(--navy);border-radius:8px;padding:10px 14px;font:inherit;font-weight:750;cursor:pointer}
+.secondary-button:hover{background:#f2f5f7}
+.teacher-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.teacher-stats article{background:#fff;border:1px solid var(--line);border-radius:12px;padding:17px}
+.teacher-stats span{display:block;color:var(--muted);font-size:.82rem}
+.teacher-stats strong{display:block;color:var(--navy);font-size:1.7rem;margin-top:4px}
+.table-wrap{overflow-x:auto;margin-top:14px}
+.table-wrap table{border-collapse:collapse;width:100%;font-size:.9rem}
+.table-wrap th,.table-wrap td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.table-wrap th{color:var(--navy);background:#f5f7f9;white-space:nowrap}
+.state-active{color:#246548;background:#e9f4ee;padding:3px 8px;border-radius:20px;font-size:.78rem;font-weight:750}
+.state-pending{color:#8b4e1b;background:#fff3e8;padding:3px 8px;border-radius:20px;font-size:.78rem;font-weight:750}
+.code-value{font-family:ui-monospace,monospace;letter-spacing:.08em;color:var(--navy)}
+#new-codes-wrap{margin-top:20px;padding-top:15px;border-top:1px solid var(--line)}
+#new-codes-wrap h4{margin:0}
+.teacher-main [hidden]{display:none!important}
+@media(max-width:700px){.teacher-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.teacher-toolbar,.panel-heading{align-items:flex-start;flex-direction:column}.teacher-panel{padding:18px}}
