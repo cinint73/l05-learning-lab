@@ -42,8 +42,10 @@ async function loadDashboard(){
   }).join(""):'<tr><td colspan="5">Non sono ancora presenti tentativi.</td></tr>';
   $("dashboard-message").textContent="";
  }catch(e){
-  $("dashboard-message").textContent=e.message;
-  if(/non autorizzato|jwt|token/i.test(e.message)){sessionStorage.removeItem("l05_teacher_access");accessToken="";$("dashboard-section").hidden=true;$("teacher-login-section").hidden=false;}
+  // Mantiene visibile il pannello per mostrare l'errore reale dell'API.
+  // L'accesso Supabase può essere riuscito anche se il controllo docente fallisce.
+  $("dashboard-message").textContent="Accesso effettuato, ma caricamento dati non riuscito: "+e.message;
+  console.error("Errore teacher_dashboard:",e);
  }
 }
 $("teacher-login").addEventListener("submit",async e=>{
