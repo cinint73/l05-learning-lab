@@ -1,5 +1,4 @@
 const API = "https://kacjeakftscxvtnvjhjd.supabase.co/functions/v1/l05-api";
-const AUTH_URL = "https://kacjeakftscxvtnvjhjd.supabase.co/auth/v1/token?grant_type=password";
 const PUBLIC_KEY = "sb_publishable_Fk6w7ufIPYf-JUWtAqso5g_TThFRL8v";
 const $ = id => document.getElementById(id);
 let accessToken = sessionStorage.getItem("l05_teacher_access") || "";
@@ -49,12 +48,13 @@ async function loadDashboard(){
  }
 }
 $("teacher-login").addEventListener("submit",async e=>{
- e.preventDefault();const button=e.currentTarget.querySelector("button");button.disabled=true;button.textContent="Accesso…";$("login-message").textContent="";
+ e.preventDefault();const button=e.currentTarget.querySelector("button");button.disabled=true;button.textContent="Verifica…";$("login-message").textContent="";
  try{
-  const res=await fetch(AUTH_URL,{method:"POST",headers:{"Content-Type":"application/json","apikey":PUBLIC_KEY},body:JSON.stringify({email:$("teacher-email").value.trim(),password:$("teacher-password").value})});
-  const data=await res.json().catch(()=>({}));
-  if(!res.ok||!data.access_token)throw new Error(data.msg||data.message||data.error_description||"Email o password non corrette.");
-  accessToken=data.access_token;sessionStorage.setItem("l05_teacher_access",accessToken);showDashboard(data.user?.email||"docente");
+  const data=await api("teacher_login",{password:$("teacher-password").value});
+  if(!data.token)throw new Error("Il server non ha restituito una sessione valida.");
+  accessToken=data.token;sessionStorage.setItem("l05_teacher_access",accessToken);
+  $("teacher-password").value="";
+  showDashboard("docente");
  }catch(err){$("login-message").textContent=err.message;}
  finally{button.disabled=false;button.textContent="Accedi";}
 });
