@@ -83,37 +83,198 @@ const total=decks.reduce((n,d)=>n+d.cards.length,0);
 document.getElementById("total-cards").textContent=total;
 function showHome(){document.querySelector("main").style.display="";document.querySelector(".hero").style.display="";document.querySelector("footer").style.display="";document.getElementById("study-area")?.remove();window.scrollTo(0,0)}
 function renderHome(){grid.innerHTML=decks.map(d=>`<article class="unit-card"><div class="unit-top"><span class="unit-number">${d.unit}</span><span class="count">${d.cards.length} flashcard</span></div><h3>${d.title}</h3><p>${d.description}</p><div class="unit-actions"><button data-deck="${d.id}">Ripassa le flashcard</button><button class="quiz-button" data-quiz="${d.id}">Fai il quiz</button></div></article>`).join("");grid.querySelectorAll("[data-deck]").forEach(b=>b.addEventListener("click",()=>startDeck(b.dataset.deck)));grid.querySelectorAll("[data-quiz]").forEach(b=>b.addEventListener("click",()=>startQuiz(b.dataset.quiz)))} 
-function startQuiz(id){
- const deck=decks.find(d=>d.id===id);let questions=[],pos=0,score=0,locked=false;
- const shuffled=a=>[...a].sort(()=>Math.random()-.5);
- questions=shuffled(deck.cards).slice(0,10).map(([q,a],i)=>{
-   const distractors=shuffled([...new Set(deck.cards.map(c=>c[1]).filter(x=>x!==a))]).slice(0,3);
-   return {q,a,options:shuffled([a,...distractors]),id:i};
- });
- document.querySelector("main").style.display="none";document.querySelector(".hero").style.display="none";document.querySelector("footer").style.display="none";
- const area=document.createElement("section");area.id="study-area";area.className="study quiz-study";document.body.appendChild(area);
- function home(){area.remove();showHome()}
- function draw(){
-  locked=false;const item=questions[pos];
-  area.innerHTML=`<a href="#" class="back" id="back-home">← Torna ai moduli</a><p class="eyebrow dark">${deck.unit} · QUIZ</p><h2>${deck.title}</h2><p class="study-sub">Scegli la risposta che ritieni corretta. Riceverai subito il feedback.</p><div class="progress-row"><span>Domanda ${pos+1} di ${questions.length}</span><span>${score} risposte corrette</span></div><div class="progress"><span style="width:${(pos)/questions.length*100}%"></span></div><article class="quiz-question"><span class="card-label">DOMANDA ${pos+1}</span><h3>${item.q}</h3><div class="quiz-options">${item.options.map((o,i)=>`<button class="quiz-option" data-option="${i}"><span>${String.fromCharCode(65+i)}</span>${o}</button>`).join("")}</div><div id="quiz-feedback" class="quiz-feedback" aria-live="polite"></div></article><div class="controls"><button id="quiz-next" disabled>${pos===questions.length-1?"Vedi il risultato":"Prossima domanda →"}</button></div><p class="empty">Il punteggio è calcolato in questa sessione e non viene salvato né inviato online.</p>`;
-  area.querySelector("#back-home").onclick=e=>{e.preventDefault();home()};
-  area.querySelectorAll(".quiz-option").forEach(b=>b.onclick=()=>answer(Number(b.dataset.option)));
-  area.querySelector("#quiz-next").onclick=()=>{if(!locked)return;if(pos<questions.length-1){pos++;draw()}else summary()};
- }
- function answer(choice){
-  if(locked)return;locked=true;const item=questions[pos],correct=item.options[choice]===item.a;if(correct)score++;
-  area.querySelectorAll(".quiz-option").forEach((b,i)=>{b.disabled=true;if(item.options[i]===item.a)b.classList.add("is-correct");if(i===choice&&!correct)b.classList.add("is-wrong")});
-  const fb=area.querySelector("#quiz-feedback");fb.className="quiz-feedback "+(correct?"feedback-good":"feedback-bad");fb.innerHTML=`<strong>${correct?"✓ Risposta corretta!":"✕ Non è corretto."}</strong><p>${item.a}</p>`;
-  area.querySelector("#quiz-next").disabled=false;
- }
- function summary(){
-  const pct=Math.round(score/questions.length*100);
-  const message=pct>=80?"Ottimo lavoro!":pct>=60?"Buon risultato, continua così.":"È il momento di ripassare: puoi riprovare.";
-  area.innerHTML=`<a href="#" class="back" id="back-home">← Torna ai moduli</a><div class="session-summary quiz-result"><p class="eyebrow dark">QUIZ COMPLETATO</p><h2>${deck.title}</h2><div class="score-circle"><strong>${pct}%</strong><span>${score} / ${questions.length} corrette</span></div><h3>${message}</h3><p class="muted">Hai risposto correttamente a ${score} domande su ${questions.length}. Il risultato è immediato e personale: non viene registrato online.</p><div class="unit-actions"><button class="primary" id="retry">Riprova il quiz</button><button class="quiz-button" id="review">Ripassa le flashcard</button></div></div>`;
-  area.querySelector("#back-home").onclick=e=>{e.preventDefault();home()};area.querySelector("#retry").onclick=()=>startQuiz(id);area.querySelector("#review").onclick=()=>{area.remove();startDeck(id)};
- }
- draw();window.scrollTo(0,0);
+
+const L05_API = "https://kacjeakftscxvtnvjhjd.supabase.co/functions/v1/l05-api";
+const L05_PUBLIC_KEY = "sb_publishable_Fk6w7ufIPYf-JUWtAqso5g_TThFRL8v";
+
+async function l05Request(action, payload = {}, studentToken = "") {
+  const headers = {
+    "Content-Type": "application/json",
+    "apikey": L05_PUBLIC_KEY,
+    "Authorization": "Bearer " + (studentToken || L05_PUBLIC_KEY)
+  };
+  const res = await fetch(L05_API, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ action, ...payload })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false) throw new Error(data.error || "Errore di comunicazione con il server.");
+  return data;
 }
+
+async function startQuiz(id) {
+  const deck = decks.find(d => d.id === id);
+  document.querySelector("main").style.display = "none";
+  document.querySelector(".hero").style.display = "none";
+  document.querySelector("footer").style.display = "none";
+  const area = document.createElement("section");
+  area.id = "study-area";
+  area.className = "study quiz-study";
+  document.body.appendChild(area);
+
+  function home() {
+    area.remove();
+    showHome();
+  }
+
+  function showLogin(message = "") {
+    area.innerHTML = `
+      <a href="#" class="back" id="back-home">← Torna ai moduli</a>
+      <p class="eyebrow dark">AREA CORSISTI · ACCESSO</p>
+      <h2>Accedi per svolgere il quiz</h2>
+      <p class="study-sub">Inserisci il nome e il codice personale fornito dal docente. Il risultato sarà registrato.</p>
+      <form class="login-panel" id="student-login">
+        <label for="student-name">Nome e cognome</label>
+        <input id="student-name" name="name" autocomplete="name" required maxlength="150" placeholder="Nome e cognome">
+        <label for="student-code">Codice personale</label>
+        <input id="student-code" name="code" autocomplete="off" required maxlength="50" placeholder="Codice">
+        <p class="login-error" id="login-error" role="alert">${message}</p>
+        <button class="primary" type="submit">Accedi e inizia il quiz</button>
+      </form>`;
+    area.querySelector("#back-home").onclick = e => { e.preventDefault(); home(); };
+    area.querySelector("#student-login").onsubmit = async e => {
+      e.preventDefault();
+      const button = e.currentTarget.querySelector("button");
+      const error = area.querySelector("#login-error");
+      button.disabled = true;
+      button.textContent = "Verifica in corso…";
+      error.textContent = "";
+      try {
+        const name = area.querySelector("#student-name").value.trim();
+        const code = area.querySelector("#student-code").value.trim();
+        const result = await l05Request("student_login", { name, code });
+        sessionStorage.setItem("l05_student_token", result.token);
+        sessionStorage.setItem("l05_student_name", result.participant.name);
+        await beginQuiz();
+      } catch (err) {
+        error.textContent = err.message || "Accesso non riuscito.";
+        button.disabled = false;
+        button.textContent = "Accedi e inizia il quiz";
+      }
+    };
+  }
+
+  let attemptId = "";
+  let questions = [];
+  let pos = 0;
+  let score = 0;
+  let locked = false;
+  let answered = 0;
+
+  async function beginQuiz() {
+    area.innerHTML = '<p>Preparazione del quiz…</p>';
+    try {
+      const token = sessionStorage.getItem("l05_student_token") || "";
+      const result = await l05Request("student_start_attempt", { unit_id: id }, token);
+      attemptId = result.attempt_id;
+      questions = result.questions;
+      pos = 0;
+      score = 0;
+      answered = 0;
+      draw();
+    } catch (err) {
+      sessionStorage.removeItem("l05_student_token");
+      showLogin(err.message || "Accedi nuovamente per continuare.");
+    }
+  }
+
+  function draw() {
+    locked = false;
+    const item = questions[pos];
+    area.innerHTML = `
+      <a href="#" class="back" id="back-home">← Torna ai moduli</a>
+      <p class="eyebrow dark">${deck.unit} · QUIZ</p>
+      <h2>${deck.title}</h2>
+      <p class="study-sub">Corsista: ${sessionStorage.getItem("l05_student_name") || ""}</p>
+      <div class="progress-row"><span>Domanda ${pos + 1} di ${questions.length}</span><span>${score} risposte corrette</span></div>
+      <div class="progress"><span style="width:${(pos / questions.length) * 100}%"></span></div>
+      <article class="quiz-question">
+        <span class="card-label">DOMANDA ${pos + 1}</span>
+        <h3>${escapeHtml(item.question)}</h3>
+        <div class="quiz-options">${item.options.map((o, i) => `<button class="quiz-option" data-option="${i}"><span>${String.fromCharCode(65 + i)}</span>${escapeHtml(o)}</button>`).join("")}</div>
+        <div id="quiz-feedback" class="quiz-feedback" aria-live="polite"></div>
+      </article>
+      <div class="controls"><button id="quiz-next" disabled>${pos === questions.length - 1 ? "Vedi il risultato" : "Prossima domanda →"}</button></div>
+      <p class="empty">Le risposte e il punteggio vengono registrati per il monitoraggio didattico del percorso.</p>`;
+    area.querySelector("#back-home").onclick = e => { e.preventDefault(); home(); };
+    area.querySelectorAll(".quiz-option").forEach(b => b.addEventListener("click", () => answer(Number(b.dataset.option))));
+    area.querySelector("#quiz-next").onclick = async () => {
+      if (!locked) return;
+      if (pos < questions.length - 1) {
+        pos++;
+        draw();
+      } else {
+        await summary();
+      }
+    };
+  }
+
+  async function answer(choice) {
+    if (locked) return;
+    locked = true;
+    const item = questions[pos];
+    const selected = item.options[choice];
+    const buttons = [...area.querySelectorAll(".quiz-option")];
+    buttons.forEach(b => b.disabled = true);
+    const feedback = area.querySelector("#quiz-feedback");
+    feedback.textContent = "Verifica della risposta…";
+    try {
+      const result = await l05Request("student_answer", {
+        attempt_id: attemptId,
+        question_id: item.question_id,
+        selected_answer: selected
+      }, sessionStorage.getItem("l05_student_token") || "");
+      if (result.correct) score++;
+      answered++;
+      buttons[choice].classList.add(result.correct ? "is-correct" : "is-wrong");
+      feedback.className = "quiz-feedback " + (result.correct ? "feedback-good" : "feedback-bad");
+      feedback.innerHTML = `<strong>${result.correct ? "✓ Risposta corretta!" : "✕ Non è corretto."}</strong><p>${escapeHtml(result.correct_answer)}</p>`;
+      area.querySelector("#quiz-next").disabled = false;
+    } catch (err) {
+      locked = false;
+      buttons.forEach(b => b.disabled = false);
+      feedback.className = "quiz-feedback feedback-bad";
+      feedback.textContent = err.message || "Errore nel salvataggio della risposta. Riprova.";
+    }
+  }
+
+  async function summary() {
+    area.innerHTML = "<p>Registrazione del risultato…</p>";
+    try {
+      const result = await l05Request("student_complete_attempt", { attempt_id: attemptId }, sessionStorage.getItem("l05_student_token") || "");
+      const pct = result.percentage;
+      const message = pct >= 80 ? "Ottimo lavoro!" : pct >= 60 ? "Buon risultato, continua così." : "È il momento di ripassare: puoi riprovare.";
+      area.innerHTML = `
+        <a href="#" class="back" id="back-home">← Torna ai moduli</a>
+        <div class="session-summary quiz-result">
+          <p class="eyebrow dark">QUIZ COMPLETATO</p>
+          <h2>${deck.title}</h2>
+          <div class="score-circle"><strong>${pct}%</strong><span>${result.score} / ${result.total} corrette</span></div>
+          <h3>${message}</h3>
+          <p class="muted">Il risultato è stato registrato. Risposte date: ${result.answered} su ${result.total}.</p>
+          <div class="unit-actions"><button class="primary" id="retry">Riprova il quiz</button><button class="quiz-button" id="review">Ripassa le flashcard</button></div>
+        </div>`;
+      area.querySelector("#back-home").onclick = e => { e.preventDefault(); home(); };
+      area.querySelector("#retry").onclick = () => startQuiz(id);
+      area.querySelector("#review").onclick = () => { area.remove(); startDeck(id); };
+    } catch (err) {
+      area.innerHTML = `<a href="#" class="back" id="back-home">← Torna ai moduli</a><h2>Non è stato possibile registrare il risultato</h2><p class="login-error">${escapeHtml(err.message)}</p><button class="primary" id="retry-save">Riprova il salvataggio</button>`;
+      area.querySelector("#back-home").onclick = e => { e.preventDefault(); home(); };
+      area.querySelector("#retry-save").onclick = summary;
+    }
+  }
+
+  showLogin();
+  window.scrollTo(0, 0);
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[c]);
+}
+
 function startDeck(id){const deck=decks.find(d=>d.id===id);let index=0,flipped=false,known=0,again=0,answered=new Set();document.querySelector("main").style.display="none";document.querySelector(".hero").style.display="none";document.querySelector("footer").style.display="none";const area=document.createElement("section");area.id="study-area";area.className="study";document.body.appendChild(area);
 function draw(){const [q,a]=deck.cards[index];area.innerHTML=`<a href="#" class="back" id="back-home">← Torna ai moduli</a><p class="eyebrow dark">${deck.unit} · RIPASSO</p><h2>${deck.title}</h2><p class="study-sub">Leggi la domanda, prova a rispondere e poi gira la carta.</p><div class="progress-row"><span>Carta ${index+1} di ${deck.cards.length}</span><span>${known} ricordate · ${again} da ripassare</span></div><div class="progress"><span style="width:${(index+1)/deck.cards.length*100}%"></span></div><button class="flashcard" id="flip" aria-label="Gira la flashcard"><span class="card-label">${flipped?"RISPOSTA":"DOMANDA"}</span><span class="${flipped?"card-answer":"card-text"}">${flipped?a:q}</span><span class="flip-hint">${flipped?"Tocca per tornare alla domanda":"Tocca la carta per vedere la risposta"}</span></button><div class="controls"><button id="prev" ${index===0?"disabled":""}>← Precedente</button><button id="next">${index===deck.cards.length-1?"Termina":"Successiva →"}</button></div><div class="rate"><button class="known" id="known" ${!flipped||answered.has(index)?"disabled":""}>✓ La ricordavo</button><button class="again" id="again" ${!flipped||answered.has(index)?"disabled":""}>× Da ripassare</button></div><p class="empty">L'autovalutazione è personale: il risultato non viene inviato né registrato online.</p>`;
 area.querySelector("#back-home").onclick=e=>{e.preventDefault();area.remove();showHome()};area.querySelector("#flip").onclick=()=>{flipped=!flipped;draw()};area.querySelector("#prev").onclick=()=>{if(index>0){index--;flipped=false;draw()}};area.querySelector("#next").onclick=()=>{if(index<deck.cards.length-1){index++;flipped=false;draw()}else summary()};area.querySelector("#known").onclick=()=>rate(true);area.querySelector("#again").onclick=()=>rate(false)}
